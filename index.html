@@ -1,0 +1,28 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trading Desk IA (simulation)</title>
+<style>body{font-family:-apple-system,system-ui,sans-serif;background:#f6f7f8;color:#222;margin:0;padding:24px}
+.box{max-width:680px;margin:8vh auto;background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:24px}
+h1{margin:0 0 8px;font-size:22px}p{color:#555;line-height:1.5}.muted{color:#777;font-size:13px}
+#err{color:#b42318;white-space:pre-wrap}</style></head><body>
+<div class="box"><h1>Trading Desk IA — copie en ligne</h1>
+<p id="msg">Chargement du tableau de bord (simulation, lecture seule)…</p>
+<p class="muted">Cette copie se met à jour quand le Mac est allumé. Si le Mac est éteint, vous voyez les derniers chiffres enregistrés. Aucun ordre réel.</p>
+<pre id="err"></pre></div>
+<script>
+(async()=>{
+ try{
+  const parts=3;
+  let b64="";
+  for(let i=0;i<parts;i++){
+    const r=await fetch('part'+i+'.b64.txt',{cache:'no-store'});
+    if(!r.ok) throw new Error('part'+i+': HTTP '+r.status);
+    b64 += (await r.text()).trim();
+  }
+  const bin=atob(b64); const bytes=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i);
+  const html=new TextDecoder('utf-8').decode(bytes);
+  document.open(); document.write(html); document.close();
+ }catch(e){ document.getElementById('msg').textContent='Impossible de charger le tableau de bord.';
+  document.getElementById('err').textContent=String(e&&e.message||e); }
+})();
+</script></body></html>
