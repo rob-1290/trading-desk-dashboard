@@ -1,28 +1,71 @@
 <!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Trading Desk IA (simulation)</title>
-<style>body{font-family:-apple-system,system-ui,sans-serif;background:#f6f7f8;color:#222;margin:0;padding:24px}
-.box{max-width:680px;margin:8vh auto;background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:24px}
-h1{margin:0 0 8px;font-size:22px}p{color:#555;line-height:1.5}.muted{color:#777;font-size:13px}
-#err{color:#b42318;white-space:pre-wrap}</style></head><body>
-<div class="box"><h1>Trading Desk IA — copie en ligne</h1>
-<p id="msg">Chargement du tableau de bord (simulation, lecture seule)…</p>
-<p class="muted">Cette copie se met à jour quand le Mac est allumé. Si le Mac est éteint, vous voyez les derniers chiffres enregistrés. Aucun ordre réel.</p>
-<pre id="err"></pre></div>
+<title>Trading Desk IA — Copie cloud (simulation)</title>
+<style>
+:root{--bg:#f4f6f9;--card:#fff;--line:#e5e9f0;--ink:#172033;--muted:#66748b;--accent:#2f6bff;--green:#149c6b;--red:#e04f5f;}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:16px}h1{font-size:20px;margin:0 0 4px}.sub{color:var(--muted);font-size:12px}
+.banner{margin:12px 0;padding:10px 14px;border-radius:10px;background:#eef4ff;border:1px solid #d6e4ff;color:#24457f;font-size:12px}
+.grid{display:grid;grid-template-columns:repeat(12,1fr);gap:12px}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;min-width:0}
+.c12{grid-column:span 12}.c6{grid-column:span 6}.c4{grid-column:span 3}
+h2{font-size:13px;margin:0 0 10px}.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.kpi{background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:10px}.kpi .l{font-size:11px;color:var(--muted)}.kpi .v{font-size:20px;font-weight:700;margin-top:2px}
+.pos{color:var(--green)}.neg{color:var(--red)}.mut{color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:12px}th,td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);background:#f8fafc}.scroll{overflow:auto;max-height:280px}
+.note{color:var(--muted);font-size:11px;margin-top:8px}
+@media(max-width:800px){.c6,.c4{grid-column:span 12}.kpis{grid-template-columns:repeat(2,1fr)}}
+</style></head><body><div class="wrap">
+<h1>AppuBot — Trading Desk IA <span style="font-weight:500;color:var(--muted)">(copie cloud)</span></h1>
+<div class="sub">Simulation (paper) · aucun ordre réel · chiffres simulés</div>
+<div class="banner" id="banner"><b>SIMULATION (paper)</b> — copie en ligne en lecture seule. Mise à jour quand le Mac est allumé ; si le Mac est éteint, vous voyez les derniers chiffres enregistrés. Aucune garantie de gain.</div>
+<div class="grid" style="margin-bottom:12px">
+  <div class="card c12"><h2>Portefeuille (simulé)</h2>
+    <div class="kpis">
+      <div class="kpi"><div class="l">Total estimé</div><div class="v" id="kTotal">—</div></div>
+      <div class="kpi"><div class="l">Solde disponible</div><div class="v" id="kBal">—</div></div>
+      <div class="kpi"><div class="l">PnL simulé</div><div class="v" id="kPnl">—</div></div>
+      <div class="kpi"><div class="l">Trades gagnants / perdants</div><div class="v" id="kWins">—</div></div>
+    </div>
+  </div>
+  <div class="card c6"><h2>Courbe du portefeuille</h2>
+    <svg id="eq" viewBox="0 0 900 220" style="width:100%;height:auto;display:block"></svg>
+    <div class="note" id="eqNote"></div>
+  </div>
+  <div class="card c6"><h2>État du bot</h2>
+    <table><tbody id="statusTbl"></tbody></table>
+    <div class="note">Lien direct iPhone (Mac allumé + Tailscale) : <a href="http://100.124.252.23:8765">http://100.124.252.23:8765</a></div>
+  </div>
+  <div class="card c6"><h2>Derniers trades (simulation)</h2><div class="scroll"><table><thead><tr><th>Date</th><th>Action</th><th>Crypto</th><th>Prix €</th><th>PnL €</th></tr></thead><tbody id="trades"></tbody></table></div></div>
+  <div class="card c6"><h2>Journal récent</h2><div class="scroll"><table><thead><tr><th>Heure</th><th>Agent</th><th>Événement</th></tr></thead><tbody id="events"></tbody></table></div></div>
+</div>
+<div class="note">Copie en lecture seule générée automatiquement. Aucune donnée Coinbase en temps réel ici, aucun ordre possible.</div>
+</div>
 <script>
-(async()=>{
- try{
-  const parts=5;
-  let b64="";
-  for(let i=0;i<parts;i++){
-    const r=await fetch('part'+i+'.b64.txt',{cache:'no-store'});
-    if(!r.ok) throw new Error('part'+i+': HTTP '+r.status);
-    b64 += (await r.text()).trim();
-  }
-  const bin=atob(b64); const bytes=new Uint8Array(bin.length);
-  for(let i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i);
-  const html=new TextDecoder('utf-8').decode(bytes);
-  document.open(); document.write(html); document.close();
- }catch(e){ document.getElementById('msg').textContent='Impossible de charger le tableau de bord.';
-  document.getElementById('err').textContent=String(e&&e.message||e); }
-})();
+const D={"generated_utc":"2026-12-25T01:46:04.203873+00:00","bot_status":"RUNNING","data_stale":false,"mode":"paper","disclaimer":"SIMULATION (paper) — aucun ordre réel — chiffres simulés — aucune garantie de gain.","portfolio":{"capital_initial_eur":60.0,"balance_eur":38.44780053038473,"positions_value_eur":21.56673386824568,"total_est_eur":60.01453439863042,"pnl_total_est_eur":0.014534398630416945,"pnl_pct":0.024223997717361577,"daily_pnl_eur":0.0,"trades_count":6,"closed_trades":2,"wins":2,"losses":0,"win_rate_pct":100.0},"scanner":{"scanned":32,"analyzed":17,"filtered":15,"tradable":17,"blocked":0,"errors":0},"top":[],"positions":[],"trades":[{"time_utc":"2026-12-24T18:45:56.838726+00:00","action":"VENTE_TAKE_PROFIT","symbol":"BTC-EUR","price_eur":"45370.44","amount":"0.00021739","value_eur":"9.8629","fee_eur":"0.0493","pnl_eur":"0.1776","balance_eur":"60.2252","reason":"Objectif de gain atteint"}],"events":[{"time_utc":"2026-12-25T01:46:04.207654+00:00","agent":"LOGGER","level":"INFO","event":"cycle","symbol":"","message":"Cycle terminé — portefeuille simulé 60.01 € (+0.01 €)"}],"equity":[{"time_utc":"2026-12-24T18:45:56.843465+00:00","total_est_eur":60.2252,"balance_eur":60.2252,"positions_value_eur":0.0,"pnl_total_est_eur":0.2252},{"time_utc":"2026-12-25T01:46:04.203873+00:00","total_est_eur":60.0145,"balance_eur":38.4478,"positions_value_eur":21.5667,"pnl_total_est_eur":0.0145}]};
+const $=id=>document.getElementById(id);
+function fmt(n,d=2){return (n==null||isNaN(n))?'—':Number(n).toLocaleString('fr-FR',{minimumFractionDigits:d,maximumFractionDigits:d});}
+function cls(n){return n>0?'pos':(n<0?'neg':'mut');}
+function local(iso){if(!iso) return '—'; try{return new Date(iso).toLocaleString('fr-FR',{timeZone:'Europe/Paris'});}catch(e){return iso;}}
+const p=D.portfolio||{};
+$('kTotal').textContent=fmt(p.total_est_eur)+' €';
+$('kBal').textContent=fmt(p.balance_eur)+' €';
+const pnl=p.pnl_total_est_eur||0;
+$('kPnl').innerHTML='<span class="'+cls(pnl)+'">'+(pnl>0?'+':'')+fmt(pnl)+' € ('+(pnl>0?'+':'')+fmt(p.pnl_pct,2)+' %)</span>';
+$('kWins').textContent=(p.wins??'—')+' / '+(p.losses??'—');
+const st=[['Statut',D.bot_status],['Mode', (D.mode||'paper')+' (simulation)'],['Dernière mise à jour', local(D.generated_utc)],['Données périmées', D.data_stale?'Oui':'Non'],['Paires scannées', D.scanner.scanned],['Erreurs API', D.scanner.errors],['Positions ouvertes', (D.positions||[]).length],['Trades (total)', p.trades_count]];
+$('statusTbl').innerHTML=st.map(r=>'<tr><th>'+r[0]+'</th><td>'+r[1]+'</td></tr>').join('');
+$('trades').innerHTML=(D.trades||[]).slice().reverse().map(t=>{const v=parseFloat(t.pnl_eur||0);return '<tr><td>'+local(t.time_utc)+'</td><td>'+t.action+'</td><td>'+t.symbol+'</td><td>'+fmt(parseFloat(t.price_eur),2)+'</td><td class="'+cls(v)+'">'+(v>0?'+':'')+fmt(v,2)+'</td></tr>';}).join('')||'<tr><td colspan="5" class="mut">Aucun trade</td></tr>';
+$('events').innerHTML=(D.events||[]).slice().reverse().map(e=>'<tr><td>'+local(e.time_utc)+'</td><td>'+(e.agent||'')+'</td><td>'+(e.level?'<b>['+e.level+']</b> ':'')+(e.message||'')+'</td></tr>').join('')||'<tr><td colspan="3" class="mut">Aucun événement</td></tr>';
+const eq=(D.equity||[]).map(x=>x.total_est_eur).filter(v=>typeof v==='number');
+const svg=$('eq');
+if(eq.length<2){$('eqNote').textContent='Pas assez de points pour tracer la courbe.';} else {
+  const W=900,H=220,pad=40; const lo=Math.min(...eq), hi=Math.max(...eq); const span=(hi-lo)||0.05; const min=lo-span*0.2, max=hi+span*0.2;
+  const x=i=>pad+i*(W-pad*2)/(eq.length-1); const y=v=>H-pad-(v-min)*(H-pad*2)/(max-min);
+  let pts=eq.map((v,i)=>x(i).toFixed(1)+','+y(v).toFixed(1)).join(' ');
+  let area=pad+','+(H-pad)+' '+pts+' '+x(eq.length-1).toFixed(1)+','+(H-pad);
+  let grid=''; for(let g=0;g<4;g++){const gv=min+(max-min)*g/3; const yy=y(gv).toFixed(1); grid+=`<line x1="${pad}" y1="${yy}" x2="${W-pad}" y2="${yy}" stroke="#e5e9f0" stroke-dasharray="4 4"/><text x="2" y="${(+yy+4).toFixed(1)}" fill="#66748b" font-size="11">${gv.toFixed(2)}</text>`;}
+  svg.innerHTML=grid+`<polygon points="${area}" fill="rgba(47,107,255,0.08)"/><polyline points="${pts}" fill="none" stroke="#2f6bff" stroke-width="2.5"/>`+
+    `<circle cx="${x(eq.length-1).toFixed(1)}" cy="${y(eq[eq.length-1]).toFixed(1)}" r="4" fill="#2f6bff"/>`;
+  $('eqNote').textContent=eq.length+' points · dernier : '+local(D.equity[D.equity.length-1].time_utc)+' · '+fmt(eq[eq.length-1])+' €';
+}
 </script></body></html>
